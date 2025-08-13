@@ -1,0 +1,700 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - Price Scraper{% endblock %}
+
+{% block content %}
+<div>
+    <div class="md:flex md:items-center md:justify-between mb-8">
+        <div class="flex-1 min-w-0">
+            <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+                Dashboard
+            </h2>
+        </div>
+    </div>
+
+    <div class="bg-white shadow rounded-lg mb-8" x-data="fileUpload()">
+        <div class="px-4 py-5 sm:p-6">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                Upload Excel File
+            </h3>
+
+            {% if can_upload %}
+            <form method="POST" action="{% url 'upload_excel' %}" enctype="multipart/form-data" @submit="uploading = true">
+                {% csrf_token %}
+
+                <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md"
+                     @dragover.prevent="dragover = true"
+                     @dragleave.prevent="dragover = false"
+                     @drop.prevent="handleDrop($event)"
+                     :class="{ 'border-blue-400 bg-blue-50': dragover }">
+                    <div class="space-y-1 text-center">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <div class="flex text-sm text-gray-600">
+                            <label for="excel-file-input" class="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-500">
+                                <span>Upload a file</span>
+                                <input type="file" id="excel-file-input" name="file_path" class="sr-only" @change="handleFileSelect($event)" x-ref="fileInput">
+                            </label>
+                            <p class="pl-1">or drag and drop</p>
+                        </div>
+                        <p class="text-xs text-gray-500">
+                            Excel files (.xlsx, .xls) up to 5MB
+                        </p>
+                    </div>
+                </div>
+
+                <div x-show="selectedFile" class="mt-4 bg-gray-50 rounded-lg p-4" x-cloak>
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <svg class="h-8 w-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+                            </svg>
+                            <div>
+                                <p class="text-sm font-medium text-gray-900" x-text="selectedFile.name"></p>
+                                <p class="text-sm text-gray-500" x-text="formatFileSize(selectedFile.size)"></p>
+                            </div>
+                        </div>
+                        <button type="button" @click="clearFile()" class="text-gray-400 hover:text-gray-500">
+                            <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    <div class="flex flex-col sm:flex-row justify-between">
+
+                        <button type="submit"
+                                :disabled="!selectedFile || uploading"
+                                :class="(!selectedFile || uploading) ? 'bg-gray-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'"
+                                class="flex-1 sm:flex-none sm:w-48 flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 order-1 sm:order-1">
+                            <span x-show="!uploading">Upload & Process</span>
+                            <span x-show="uploading" class="flex items-center">
+                                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Uploading...
+                            </span>
+                        </button>
+
+                        <a href="{% url 'download_sample_excel' %}"
+                           class="flex-1 sm:flex-none sm:w-52 inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gray-800 hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors duration-200 order-2 sm:order-2">
+                            <svg class="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            Download Sample
+                        </a>
+
+                    </div>
+
+                    <p class="mt-3 text-xs text-gray-500 text-center">
+                        Download the sample format for reference
+                    </p>
+                </div>
+            </form>
+            {% else %}
+            <div class="rounded-md bg-yellow-50 p-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg class="h-5 w-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm text-yellow-700">
+                            A file is currently being processed. Please wait until it completes before uploading another file.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="bg-white shadow rounded-lg" x-data="uploadsTable()">
+        <div class="px-4 py-5 sm:p-6">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                Upload History
+            </h3>
+
+            {% if uploads %}
+            <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
+                <table class="min-w-full divide-y divide-gray-300">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                File Name
+                            </th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Upload Date
+                            </th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Avg
+                            </th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Status
+                            </th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        {% for upload in uploads %}
+                        <tr x-data="uploadRow('{{ upload.id }}', '{{ upload.status }}', '{{ upload.average_computed_margin|default_if_none:"" }}')"
+                            x-init="if (status === 'processing') { startPolling() }">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                {{ upload.filename }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                {{ upload.uploaded_at|date:"Y-m-d H:i" }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                <span x-show="status !== 'completed'">N/A</span>
+                                <span x-show="status === 'completed'" x-text="avgValue ? parseFloat(avgValue).toFixed(2) + '%' : 'N/A'"></span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span :class="getStatusClass(status)" class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full">
+                                    <span x-text="getStatusText(status)"></span>
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                                <button @click="viewResults('{{ upload.id }}')"
+                                        :disabled="status !== 'completed'"
+                                        :class="status === 'completed' ? 'text-blue-600 hover:text-blue-900' : 'text-gray-400 cursor-not-allowed'"
+                                        class="inline-flex items-center">
+                                    <svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                    </svg>
+                                    View
+                                </button>
+                                <a href="{% url 'download_results' upload.id %}"
+                                   x-show="status === 'completed'"
+                                   class="text-green-600 hover:text-green-900 inline-flex items-center">
+                                    <svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                    </svg>
+                                    Download
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if uploads.has_other_pages %}
+            <div class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6 mt-4">
+                <div class="flex flex-1 justify-between sm:hidden">
+                    {% if uploads.has_previous %}
+                    <a href="?page={{ uploads.previous_page_number }}" class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Previous</a>
+                    {% else %}
+                    <span class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-300 cursor-not-allowed">Previous</span>
+                    {% endif %}
+
+                    {% if uploads.has_next %}
+                    <a href="?page={{ uploads.next_page_number }}" class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Next</a>
+                    {% else %}
+                    <span class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-300 cursor-not-allowed">Next</span>
+                    {% endif %}
+                </div>
+                <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                    <div>
+                        <p class="text-sm text-gray-700">
+                            Showing
+                            <span class="font-medium">{{ uploads.start_index }}</span>
+                            to
+                            <span class="font-medium">{{ uploads.end_index }}</span>
+                            of
+                            <span class="font-medium">{{ uploads.paginator.count }}</span>
+                            results
+                        </p>
+                    </div>
+                    <div>
+                        <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                            {% if uploads.has_previous %}
+                            <a href="?page={{ uploads.previous_page_number }}" class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-2">
+                                <span class="sr-only">Previous</span>
+                                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+                            </a>
+                            {% endif %}
+
+                            {% for i in uploads.paginator.page_range %}
+                                {% if uploads.number == i %}
+                                <span aria-current="page" class="relative z-10 inline-flex items-center bg-indigo-600 px-4 py-2 text-sm font-semibold text-white focus:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">{{ i }}</span>
+                                {% else %}
+                                <a href="?page={{ i }}" class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-2">{{ i }}</a>
+                                {% endif %}
+                            {% endfor %}
+
+                            {% if uploads.has_next %}
+                            <a href="?page={{ uploads.next_page_number }}" class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-2">
+                                <span class="sr-only">Next</span>
+                                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
+                            </a>
+                            {% endif %}
+                        </nav>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-12">
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path>
+                </svg>
+                <h3 class="mt-2 text-sm font-medium text-gray-900">No uploads</h3>
+                <p class="mt-1 text-sm text-gray-500">Get started by uploading an Excel file.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div x-data="resultsModal()"
+         x-show="showModal"
+         x-cloak
+         class="fixed z-10 inset-0 overflow-y-auto px-8 ">
+        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div x-show="showModal"
+                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter-start="opacity-0"
+                 x-transition:enter-end="opacity-100"
+                 x-transition:leave="ease-in duration-200"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0"
+                 @click="closeModal()"
+                 class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"></div>
+
+            <div x-show="showModal"
+                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200"
+                 x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                                  class="inline-block align-bottom bg-white rounded-lg px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-16 sm:mt-24 sm:align-middle  sm:w-full sm:p-6">
+                <div>
+                    <div class="mt-3 text-center sm:mt-5">
+                        <h3 class="text-lg leading-6 font-medium text-gray-900 text-left mb-4">
+                            Scraped Results: <span x-text="uploadInfo.filename"></span>
+                        </h3>
+
+                        <div class="grid grid-cols-3 gap-4 mb-6">
+                            <div class="bg-blue-50 rounded-lg p-4">
+                                <p class="text-sm text-blue-600">Total Products</p>
+                                <p class="text-2xl font-semibold text-blue-900" x-text="uploadInfo.total_products"></p>
+                            </div>
+                            <div class="bg-green-50 rounded-lg p-4">
+                                <p class="text-sm text-green-600">Successful</p>
+                                <p class="text-2xl font-semibold text-green-900" x-text="uploadInfo.successful_products"></p>
+                            </div>
+                            <div class="bg-red-50 rounded-lg p-4">
+                                <p class="text-sm text-red-600">Failed</p>
+                                <p class="text-2xl font-semibold text-red-900" x-text="uploadInfo.failed_products"></p>
+                            </div>
+                        </div>
+
+                        <div class="mb-4 text-left">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Filter by Website</label>
+                            <div class="relative" x-data="{ showWebsiteDropdown: false }">
+                                <button @click="showWebsiteDropdown = !showWebsiteDropdown"
+                                        type="button"
+                                        class="relative w-full bg-white border border-gray-300 rounded-md shadow-sm pl-3 pr-10 py-2 text-left cursor-default focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                                    <span class="block truncate" x-text="selectedWebsites.length > 0 ? `${selectedWebsites.length} websites selected` : 'All websites'"></span>
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+                                        <svg class="h-5 w-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M10 3a1 1 0 01.707.293l3 3a1 1 0 01-1.414 1.414L10 5.414 7.707 7.707a1 1 0 01-1.414-1.414l3-3A1 1 0 0110 3zm-3.707 9.293a1 1 0 011.414 0L10 14.586l2.293-2.293a1 1 0 011.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                                        </svg>
+                                    </span>
+                                </button>
+
+                                <div x-show="showWebsiteDropdown"
+                                     @click.away="showWebsiteDropdown = false"
+                                     x-transition
+                                     class="absolute z-30 mt-1 w-full bg-white shadow-lg max-h-60 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm">
+                                    <div class="px-2 py-2">
+                                        <label class="flex items-center hover:bg-gray-50 px-2 py-1 rounded cursor-pointer">
+                                            <input type="checkbox"
+                                                   @change="toggleAllWebsites()"
+                                                   :checked="selectedWebsites.length === websites.length"
+                                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                            <span class="ml-2 text-gray-700">Select All</span>
+                                        </label>
+                                    </div>
+                                    <div class="border-t border-gray-200"></div>
+                                    <template x-for="website in websites" :key="website">
+                                        <label class="flex items-center hover:bg-gray-50 px-4 py-2 cursor-pointer">
+                                            <input type="checkbox"
+                                                   :value="website"
+                                                   x-model="selectedWebsites"
+                                                   @change="filterResults()"
+                                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                            <span class="ml-2 text-gray-700" x-text="website"></span>
+                                        </label>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
+                            <div class="overflow-x-auto max-h-[70vh]">
+                                <table class="min-w-full divide-y divide-gray-300">
+                                    <thead class="bg-gray-50 sticky top-0 z-20">
+                                        <tr class="bg-gray-200">
+                                            <th colspan="5" class="px-6 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-b border-r border-gray-300">Input Section</th>
+                                            <th colspan="8" class="px-6 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-b border-r border-gray-300 bg-orange-200">Output section 1: Min/Max Price of Comp</th>
+                                            <th colspan="4" class="px-6 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-b border-r border-gray-300 bg-yellow-200">Output section 2: Proposed price</th>
+                                            <th :colspan="selectedWebsites.length * 4" class="px-6 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-b border-gray-300 bg-blue-200">Output section 3: ALL Competitor Prices</th>
+                                        </tr>
+                                        <tr>
+                                            <th colspan="17" class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300"></th>
+                                            <template x-for="website in selectedWebsites" :key="`sub-headers-${website}`">
+                                                <th colspan="4" class="px-3 py-2 text-center text-[10px] font-bold text-gray-700 uppercase tracking-wider border-l border-r border-gray-300 bg-blue-100" x-text="website"></th>
+                                            </template>
+                                        </tr>
+                                        <tr x-data="{ headers: ['Price without Shipping', 'Price with Shipping', 'Customer Satisfaction', 'Delivery Status']}">
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300">EAN</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300">MPN</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300">Brand</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300">Category</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300">Supplier Price per Unit</th>
+
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Min Price with Shipping</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Name of Competitor with Shipping (Min Price)</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Min Price without Shipping</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Name of Competitor without Shipping (Min Price)</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Max Price with Shipping</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Name of Competitor with Shipping (Max Price)</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Max Price without Shipping</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-orange-100">Name of Competitor without Shipping (Max Price)</th>
+
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-yellow-100">Proposed Price with Shipping</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-yellow-100">Proposed Price without Shipping</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-yellow-100">Computed (Margin)</th>
+                                            <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-yellow-100">Applied rule (1 or 2)</th>
+
+                                            <template x-for="website in selectedWebsites" :key="`sub-headers-${website}-2`">
+                                                <template x-for="header in headers" :key="website + '-' + header">
+                                                    <th class="px-3 py-2 text-center text-[10px] font-medium text-gray-500 uppercase tracking-wider border-r border-gray-300 bg-blue-50" x-text="header">
+                                                    </th>
+                                                </template>
+                                            </template>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-gray-200">
+                                        <template x-for="product in filteredProducts" :key="product.ean">
+                                            <tr class="hover:bg-gray-50">
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.ean"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.mpn"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.brand"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.category"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.supplier_price_per_unit ? `CHF ${product.supplier_price_per_unit.toFixed(2)}` : ''"></td>
+
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.min_price_with_shipping ? `CHF ${product.min_price_with_shipping.toFixed(2)}` : ''"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.name_of_competitor_min_price_with_shipping"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.min_price_without_shipping ? `CHF ${product.min_price_without_shipping.toFixed(2)}` : ''"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.name_of_competitor_min_price_without_shipping"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.max_price_with_shipping ? `CHF ${product.max_price_with_shipping.toFixed(2)}` : ''"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.name_of_competitor_max_price_with_shipping"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.max_price_without_shipping ? `CHF ${product.max_price_without_shipping.toFixed(2)}` : ''"></td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.name_of_competitor_max_price_without_shipping"></td>
+
+                                                <td class="px-3 py-2 text-left text-sm whitespace-nowrap border-r border-gray-200 bg-yellow-100"
+                                                    :class="{ 'text-red-600 font-medium': product.red_flag_below_buying_price }"
+                                                    x-text="product.proposed_price_with_shipping_display">
+                                                </td>
+                                                <td class="px-3 py-2 text-left text-sm whitespace-nowrap border-r border-gray-200 bg-yellow-100"
+                                                    x-text="product.proposed_price_without_shipping_display">
+                                                </td>
+                                                <td class="px-3 py-2 text-left text-sm whitespace-nowrap border-r border-gray-200 bg-yellow-100"
+                                                    x-text="product.computed_margin_display">
+                                                </td>
+                                                <td class="px-3 py-2 text-left text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap" x-text="product.applied_rule"></td>
+
+                                                <template x-for="website in selectedWebsites" :key="`data-${product.ean}-${website}`">
+                                                    <td colspan="4" class="px-0 py-0 border-r border-gray-200">
+                                                        <template x-if="product.offers_by_website[website] && product.offers_by_website[website].length > 0">
+                                                            <div class="flex flex-col divide-y divide-gray-200">
+                                                                <template x-for="offer in product.offers_by_website[website]">
+                                                                    <div class="flex">
+                                                                        <div class="px-3 py-2 text-center text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap flex-1" x-text="offer.price ? `CHF ${offer.price.toFixed(2)}` : 'N/A'"></div>
+                                                                        <div class="px-3 py-2 text-center text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap flex-1" x-text="offer.total_price ? `CHF ${offer.total_price.toFixed(2)}` : 'N/A'"></div>
+                                                                        <div class="px-3 py-2 text-center text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap flex-1" x-text="offer.rating || 'N/A'"></div>
+                                                                        <div class="px-3 py-2 text-center text-sm text-gray-900 border-r border-gray-200 whitespace-nowrap flex-1" x-text="offer.delivery_status || 'N/A'"></div>
+                                                                    </div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="!product.offers_by_website[website] || product.offers_by_website[website].length === 0">
+                                                            <div class="px-3 py-2 text-center text-sm text-gray-400">N/A</div>
+                                                        </template>
+                                                    </td>
+                                                </template>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
+                    <button @click="downloadResults()" type="button" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-green-600 text-base font-medium text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 sm:col-start-2 sm:text-sm">
+                        Download Results
+                    </button>
+                    <button @click="closeModal()" type="button" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:col-start-1 sm:text-sm">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// File Upload Component
+function fileUpload() {
+    return {
+        dragover: false,
+        selectedFile: null,
+        uploading: false,
+
+        handleDrop(e) {
+            this.dragover = false;
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                this.handleFileSelect({ target: { files: files } });
+            }
+        },
+
+        handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Validate file type
+                const validTypes = ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+                if (!validTypes.includes(file.type) && !file.name.match(/\.(xlsx?|xls)$/i)) {
+                    alert('Please select a valid Excel file (.xlsx or .xls)');
+                    return;
+                }
+
+                // Validate file size (5MB)
+                if (file.size > 5 * 1024 * 1024) {
+                    alert('File size must not exceed 5MB');
+                    return;
+                }
+
+                this.selectedFile = file;
+                // Update the actual file input
+                this.$refs.fileInput.files = e.target.files;
+            }
+        },
+
+        clearFile() {
+            this.selectedFile = null;
+            this.$refs.fileInput.value = '';
+        },
+
+        formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+    }
+}
+
+// Uploads Table Component
+function uploadsTable() {
+    return {
+        // Global function to handle all upload rows
+        window: {
+            resultsModal: null
+        }
+    }
+}
+
+// Individual Upload Row Component
+function uploadRow(uploadId, initialStatus, initialAvg) {
+    return {
+        uploadId: uploadId,
+        status: initialStatus,
+        avgValue: initialAvg, // NEW PROPERTY: holds the average value
+        progress: 0,
+        processedProducts: 0,
+        totalProducts: 0,
+        pollingInterval: null,
+
+        startPolling() {
+            // Poll every 5 seconds
+            this.pollingInterval = setInterval(() => {
+                this.fetchStatus();
+            }, 5000);
+
+            // Initial fetch
+            this.fetchStatus();
+        },
+
+        async fetchStatus() {
+            try {
+                const response = await fetch(`/api/upload-status/${this.uploadId}/`);
+                const data = await response.json();
+
+                this.status = data.status;
+                this.progress = data.progress_percentage;
+                this.processedProducts = data.processed_products;
+                this.totalProducts = data.total_products;
+                this.avgValue = data.average_computed_margin; // NEW LINE: Capture avg value
+
+                // Stop polling if completed or failed
+                if (data.status !== 'processing' && this.pollingInterval) {
+                    clearInterval(this.pollingInterval);
+                    // Reload page to update the table with final values (and ensure avg is displayed correctly)
+                    if (data.status === 'completed') {
+                        setTimeout(() => window.location.reload(), 1000);
+                    }
+                }
+            } catch (error) {
+                console.error('Error fetching upload status:', error);
+            }
+        },
+
+        getStatusClass(status) {
+            const classes = {
+                'pending': 'bg-yellow-100 text-yellow-800',
+                'processing': 'bg-blue-100 text-blue-800',
+                'completed': 'bg-green-100 text-green-800',
+                'failed': 'bg-red-100 text-red-800'
+            };
+            return classes[status] || 'bg-gray-100 text-gray-800';
+        },
+
+        getStatusText(status) {
+            const texts = {
+                'pending': 'Pending',
+                'processing': 'Processing',
+                'completed': 'Completed',
+                'failed': 'Failed'
+            };
+            return texts[status] || status;
+        },
+
+        viewResults(uploadId) {
+            window.dispatchEvent(new CustomEvent('open-results-modal', { detail: { uploadId } }));
+        }
+    }
+}
+
+function resultsModal() {
+    return {
+        showModal: false,
+        uploadId: null,
+        uploadInfo: {},
+        products: [], // The full list of products fetched from the API
+        filteredProducts: [], // The list of products after all filters are applied
+        websites: [], // The full list of all unique websites
+        selectedWebsites: [], // The list of websites currently selected in the filter
+        filters: {
+            ean: '',
+            mpn: '',
+            brand: ''
+        },
+        loading: false,
+
+        init() {
+            // Listen for open modal event
+            window.addEventListener('open-results-modal', (event) => {
+                this.openModal(event.detail.uploadId);
+            });
+        },
+
+        async openModal(uploadId) {
+            this.uploadId = uploadId;
+            this.showModal = true;
+            this.loading = true;
+
+            try {
+                const response = await fetch(`/api/view-results/${uploadId}/`);
+                const data = await response.json();
+
+                this.uploadInfo = data.upload_info;
+                this.products = data.products; // This now contains the offers_by_website dictionary
+                this.websites = data.websites;
+                this.selectedWebsites = [...data.websites]; // Select all websites by default
+                this.applyFilters(); // Apply initial filters after loading
+            } catch (error) {
+                console.error('Error loading results:', error);
+                alert('Error loading results. Please try again.');
+                this.closeModal();
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        closeModal() {
+            this.showModal = false;
+            this.uploadId = null;
+            this.uploadInfo = {};
+            this.products = [];
+            this.filteredProducts = [];
+            this.websites = [];
+            this.selectedWebsites = [];
+            this.filters = { ean: '', mpn: '', brand: '' };
+        },
+
+        toggleAllWebsites() {
+            if (this.selectedWebsites.length === this.websites.length) {
+                this.selectedWebsites = [];
+            } else {
+                this.selectedWebsites = [...this.websites];
+            }
+            this.applyFilters();
+        },
+
+        applyFilters() {
+            const eanFilter = this.filters.ean.toLowerCase();
+            const mpnFilter = this.filters.mpn.toLowerCase();
+            const brandFilter = this.filters.brand.toLowerCase();
+
+            this.filteredProducts = this.products.filter(product => {
+                // Check text filters first
+                const matchesEan = !eanFilter || (product.ean && product.ean.toLowerCase().includes(eanFilter));
+                const matchesMpn = !mpnFilter || (product.mpn && product.mpn.toLowerCase().includes(mpnFilter));
+                const matchesBrand = !brandFilter || (product.brand && product.brand.toLowerCase().includes(brandFilter));
+
+                // Check if the product has at least one offer from a selected website
+                const hasOfferOnSelectedWebsite = this.selectedWebsites.some(website =>
+                    product.offers_by_website[website] && product.offers_by_website[website].length > 0
+                );
+
+                return matchesEan && matchesMpn && matchesBrand && hasOfferOnSelectedWebsite;
+            });
+        },
+
+        downloadResults() {
+            window.location.href = `/download-results/${this.uploadId}/`;
+        }
+    }
+}
+
+// Check for pending uploads periodically
+setInterval(async () => {
+    try {
+        const response = await fetch('/api/pending-uploads/');
+        const data = await response.json();
+
+        // This will help auto-refresh if there are status changes
+        if (data.can_process) {
+            console.log('New uploads can be processed');
+        }
+    } catch (error) {
+        console.error('Error checking pending uploads:', error);
+    }
+}, 30000); // Check every 30 seconds
+</script>
+{% endblock %}

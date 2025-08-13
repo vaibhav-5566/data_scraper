@@ -1,0 +1,34 @@
+# Django and Web Framework
+Django
+djangorestframework
+django-cors-headers
+
+# Database
+mysqlclient
+PyMySQL
+
+# Task Queue
+celery
+redis
+
+# Excel Processing
+openpyxl
+xlsxwriter
+pandas
+xlrd
+
+# Web Scraping
+requests
+beautifulsoup4
+lxml
+
+# Environment Management
+python-decouple
+python-dotenv
+
+# Utilities
+Pillow
+whitenoise
+
+# Development
+django-debug-toolbar

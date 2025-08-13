@@ -1,0 +1,50 @@
+<div class="fixed inset-y-0 left-0 z-10 w-64 bg-gray-800 text-white p-4 flex flex-col h-screen
+            transform transition-transform duration-300 ease-in-out"
+     :class="{ '-translate-x-full': !sidebarOpen, 'translate-x-0': sidebarOpen }">
+
+    <div class="flex items-center justify-between mb-8">
+        <div class="text-2xl font-bold">
+            Price Scraper
+        </div>
+        {# Close button for mobile sidebar (also visible on desktop when sidebar is open) #}
+        <button @click="sidebarOpen = false"
+                class="text-gray-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 rounded-md p-2 lg:hidden"> {# Hidden on desktop (lg and up) #}
+            <span class="sr-only">Close sidebar</span>
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto">
+        <ul>
+            <li class="mb-2">
+                <a href="{% url 'dashboard' %}"
+                   class="flex items-center px-4 py-2 rounded-md
+                          {% if request.resolver_match.url_name == 'dashboard' %}bg-gray-700{% else %}hover:bg-gray-700{% endif %}">
+                    <svg class="h-5 w-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1H11m-4 0a1 1 0 01-1-1v-4a1 1 0 00-1-1H7a1 1 0 00-1 1v4a1 1 0 01-1 1z"></path>
+                    </svg>
+                    Dashboard
+                </a>
+            </li>
+            <li class="mb-2">
+                <a href="{% url 'settings_page' %}"
+                   class="flex items-center px-4 py-2 rounded-md
+                          {% if request.resolver_match.url_name == 'settings_page' %}bg-gray-700{% else %}hover:bg-gray-700{% endif %}">
+                    <svg class="h-5 w-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.55-.333 1.137-.506 1.724-1.066z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    Settings
+                </a>
+            </li>
+        </ul>
+    </nav>
+    <div class="mt-auto text-sm">
+        <span class="block text-gray-400 mb-1">&copy; 2025 Price Scraper</span>
+        <a href="https://logieagle.com/" target="_blank" class="block text-gray-400 hover:text-white">
+            Developed by Logieagle
+        </a>
+    </div>
+</div>

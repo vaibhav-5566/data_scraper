@@ -1,0 +1,12 @@
+media/uploads/
+# price_scraper/
+staticfiles/
+logs/
+media/
+.env
+
+# Extra ignores
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

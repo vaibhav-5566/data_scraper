@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6">Application Settings</h1>
+
+    <div class="bg-white shadow-md rounded-lg p-6 mb-8">
+        <h2 class="text-xl font-semibold text-gray-700 mb-4">Processing Delay</h2>
+        <form method="post" action="{% url 'update_delay' %}" class="space-y-4">
+            {% csrf_token %}
+            <div class="flex items-center space-x-4">
+                <label for="{{ app_settings_form.delay_between_eans.id_for_label }}" class="text-gray-600">
+                    Delay between processing 2 EAN numbers (seconds):
+                </label>
+                {{ app_settings_form.delay_between_eans }}
+                {% if app_settings_form.delay_between_eans.errors %}
+                    <p class="text-red-500 text-sm mt-1">{{ app_settings_form.delay_between_eans.errors.0 }}</p>
+                {% endif %}
+            </div>
+            <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                Save Delay
+            </button>
+        </form>
+    </div>
+
+    <div class="bg-white shadow-md rounded-lg p-6 mb-8" x-data="{ openModal: false, isEditing: false, categoryId: null, categoryData: {} }">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold text-gray-700">Category Information</h2>
+            <button @click="openModal = true; isEditing = false; categoryData = {}" class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500">
+                Add Category
+            </button>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Min Margin Level (%)</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">x% of Competitor Price (%)</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Shipping Price</th>
+                        <th scope="col" class="relative px-6 py-3"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for category in categories %}
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ category.category }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ category.min_margin_level }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ category.x_percent_competitor_price }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ category.shipping_price }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button @click="openModal = true; isEditing = true; categoryId = {{ category.pk }}; categoryData = { category: '{{ category.category }}', min_margin_level: {{ category.min_margin_level }}, x_percent_competitor_price: {{ category.x_percent_competitor_price }}, shipping_price: {{ category.shipping_price }} }" class="text-blue-600 hover:text-blue-900 mr-2">Edit</button>
+                            <a href="#" @click.prevent="if(confirm('Are you sure you want to delete this category?')) { document.getElementById('delete-form-{{ category.pk }}').submit(); }" class="text-red-600 hover:text-red-900">Delete</a>
+                            <form id="delete-form-{{ category.pk }}" method="post" action="{% url 'delete_category' category.pk %}" style="display: none;">
+                                {% csrf_token %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% if not categories %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-4 text-center text-sm text-gray-500">No categories found.</td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
+            <p class="text-sm text-blue-700">
+                <strong>Note:</strong> The category named 'blank' serves as the default fallback. It is required to handle products from the Excel file if their category is either not provided or does not have a matching entry in this table. Please ensure a 'blank' category exists.
+            </p>
+        </div>
+
+        <div x-show="openModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+            <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                <h3 class="text-lg font-bold" x-text="isEditing ? 'Edit Category' : 'Add New Category'"></h3>
+                <form :action="isEditing ? `{% url 'edit_category' 0 %}`.replace('0', categoryId) : '{% url 'create_category' %}'" method="post" class="mt-4">
+                    {% csrf_token %}
+                    <div>
+                        <label for="id_category" class="block text-sm font-medium text-gray-700">Category</label>
+                        <input type="text" name="category" x-bind:value="isEditing ? categoryData.category : ''" id="id_category" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" required>
+                    </div>
+                    <div class="mt-2">
+                        <label for="id_min_margin_level" class="block text-sm font-medium text-gray-700">Min Margin Level (%)</label>
+                        <input type="number" step="0.01" min="0" max="100" name="min_margin_level" x-bind:value="isEditing ? categoryData.min_margin_level : ''" id="id_min_margin_level" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" required>
+                    </div>
+                    <div class="mt-2">
+                        <label for="id_x_percent_competitor_price" class="block text-sm font-medium text-gray-700">x% of Competitor Price (%)</label>
+                        <input type="number" step="0.01" min="0" max="100" name="x_percent_competitor_price" x-bind:value="isEditing ? categoryData.x_percent_competitor_price : ''" id="id_x_percent_competitor_price" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" required>
+                    </div>
+                    <div class="mt-2">
+                        <label for="id_shipping_price" class="block text-sm font-medium text-gray-700">Shipping Price</label>
+                        <input type="number" step="0.01" min="0" name="shipping_price" x-bind:value="isEditing ? categoryData.shipping_price : ''" id="id_shipping_price" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" required>
+                    </div>
+                    <div class="mt-4 flex justify-end space-x-2">
+                        <button type="button" @click="openModal = false" class="px-4 py-2 text-sm font-medium text-gray-700 rounded-md border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                            Save
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white shadow-md rounded-lg p-6" x-data="{ openDeliveryModal: false, isEditingDelivery: false, deliveryId: null, deliveryData: {} }">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold text-gray-700">Delivery Mapping Table</h2>
+            <button @click="openDeliveryModal = true; isEditingDelivery = false; deliveryData = {}" class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500">
+                Add Delivery Mapping
+            </button>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Delivery Text on website</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Delivery Days</th>
+                        <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Exclude from scrapping</th>
+                        <th scope="col" class="relative px-6 py-3"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for delivery in deliveries %}
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ delivery.delivery_text_on_website }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ delivery.delivery_days }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-500">
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" {% if delivery.exclude_from_scrapping %}checked{% endif %} class="sr-only peer"
+                                       @change="toggleScraping({{ delivery.pk }}, $event.target.checked)">
+                                <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:border-gray-300 after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                            </label>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button @click="openDeliveryModal = true; isEditingDelivery = true; deliveryId = {{ delivery.pk }}; deliveryData = { delivery_text_on_website: '{{ delivery.delivery_text_on_website }}', delivery_days: '{{ delivery.delivery_days }}' }" class="text-blue-600 hover:text-blue-900 mr-2">Edit</button>
+                            <a href="#" @click.prevent="if(confirm('Are you sure you want to delete this delivery mapping?')) { document.getElementById('delete-form-delivery-{{ delivery.pk }}').submit(); }" class="text-red-600 hover:text-red-900">Delete</a>
+                            <form id="delete-form-delivery-{{ delivery.pk }}" method="post" action="{% url 'delete_delivery_mapping' delivery.pk %}" style="display: none;">
+                                {% csrf_token %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% if not deliveries %}
+                    <tr>
+                        <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">No delivery mappings found.</td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+
+        <div x-show="openDeliveryModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+            <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                <h3 class="text-lg font-bold" x-text="isEditingDelivery ? 'Edit Delivery Mapping' : 'Add New Delivery Mapping'"></h3>
+                <form :action="isEditingDelivery ? `{% url 'edit_delivery_mapping' 0 %}`.replace('0', deliveryId) : '{% url 'create_delivery_mapping' %}'" method="post" class="mt-4">
+                    {% csrf_token %}
+                    <div>
+                        <label for="id_delivery_text_on_website" class="block text-sm font-medium text-gray-700">Delivery Text on website</label>
+                        <input type="text" name="delivery_text_on_website" x-bind:value="isEditingDelivery ? deliveryData.delivery_text_on_website : ''" id="id_delivery_text_on_website" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" required>
+                    </div>
+                    <div class="mt-2">
+                        <label for="id_delivery_days" class="block text-sm font-medium text-gray-700">Delivery Days</label>
+                        <input type="text" name="delivery_days" x-bind:value="isEditingDelivery ? deliveryData.delivery_days : ''" id="id_delivery_days" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" required>
+                    </div>
+                    <div class="mt-4 flex justify-end space-x-2">
+                        <button type="button" @click="openDeliveryModal = false" class="px-4 py-2 text-sm font-medium text-gray-700 rounded-md border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                            Save
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // JavaScript function to handle the AJAX call for the toggle switch
+    function toggleScraping(pk, checked) {
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const url = `/settings/delivery/toggle/${pk}/`;
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken
+            },
+            body: JSON.stringify({
+                'exclude_from_scrapping': checked
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                console.log(`Successfully toggled scraping for PK ${pk}. New state: ${data.new_state}`);
+            } else {
+                alert('An error occurred while updating the setting.');
+                // Revert the toggle state on error
+                document.querySelector(`input[type=checkbox][data-pk="${pk}"]`).checked = !checked;
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while communicating with the server.');
+            // Revert the toggle state on error
+            document.querySelector(`input[type=checkbox][data-pk="${pk}"]`).checked = !checked;
+        });
+    }
+</script>
+{% endblock %}
